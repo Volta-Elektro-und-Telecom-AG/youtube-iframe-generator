@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube iFrame Generator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: #f5f5f5;
+    color: #1a1a1a;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+
+  h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  h1 svg { flex-shrink: 0; }
+
+  .card {
+    background: #fff;
+    border: 1px solid #e2e2e2;
+    border-radius: 10px;
+    padding: 1.2rem;
+  }
+
+  .card-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #888;
+    margin-bottom: 0.9rem;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  input[type="text"] {
+    flex: 1;
+    border: 1px solid #ddd;
+    border-radius: 7px;
+    padding: 0.55rem 0.85rem;
+    font-family: inherit;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.15s;
+    background: #fafafa;
+  }
+  input[type="text"]:focus { border-color: #ff0000; background: #fff; }
+
+  .btn-red {
+    background: #ff0000;
+    color: #fff;
+    border: none;
+    border-radius: 7px;
+    padding: 0.55rem 1.1rem;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s;
+  }
+  .btn-red:hover { background: #d90000; }
+
+  .vid-badge {
+    display: none;
+    margin-top: 0.65rem;
+    font-size: 0.8rem;
+    color: #555;
+  }
+  .vid-badge.show { display: block; }
+  .vid-badge code {
+    background: #f0f0f0;
+    padding: 0.15rem 0.4rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    color: #1a1a1a;
+  }
+
+  .error {
+    display: none;
+    margin-top: 0.55rem;
+    font-size: 0.8rem;
+    color: #cc0000;
+  }
+  .error.show { display: block; }
+
+  /* Params */
+  .params-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .param-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #ebebeb;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+    user-select: none;
+  }
+  .param-row:hover { background: #fafafa; }
+  .param-row.on { background: #fff5f5; border-color: #ffb3b3; }
+
+  input[type="checkbox"] {
+    width: 15px; height: 15px;
+    accent-color: #ff0000;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .param-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+    min-width: 140px;
+    font-family: 'Courier New', monospace;
+    color: #333;
+  }
+
+  .param-desc {
+    font-size: 0.8rem;
+    color: #777;
+    flex: 1;
+  }
+
+  .param-ctrl { flex-shrink: 0; }
+
+  select, input[type="number"], input[type="text"].small {
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    padding: 0.3rem 0.5rem;
+    font-family: inherit;
+    font-size: 0.8rem;
+    background: #fff;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  select:focus, input[type="number"]:focus, input[type="text"].small:focus { border-color: #ff0000; }
+  input[type="number"] { width: 80px; }
+  input[type="text"].small { width: 130px; }
+
+  /* Output */
+  .url-box {
+    background: #fafafa;
+    border: 1px solid #e0e0e0;
+    border-radius: 7px;
+    padding: 0.75rem 1rem;
+    font-family: 'Courier New', monospace;
+    font-size: 0.78rem;
+    line-height: 1.7;
+    word-break: break-all;
+    color: #333;
+    min-height: 52px;
+  }
+
+  .url-base { color: #1a1a1a; }
+  .url-key { color: #0066cc; }
+  .url-val { color: #007733; }
+  .url-sep { color: #aaa; }
+  .url-empty { color: #aaa; font-style: italic; font-family: inherit; }
+
+  .output-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.7rem;
+  }
+
+  .btn-outline {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 7px;
+    padding: 0.5rem 1rem;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: #444;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-outline:hover { border-color: #aaa; color: #111; }
+  .btn-outline.copied { border-color: #33aa55; color: #33aa55; background: #f0fff5; }
+
+  /* Preview */
+  .preview-wrap {
+    display: none;
+    margin-top: 0.8rem;
+  }
+  .preview-wrap.show { display: block; }
+
+  #preview-frame {
+    width: 100%;
+    aspect-ratio: 16/9;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    background: #000;
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="#ff0000"><path d="M23.5 6.2s-.3-2-1.2-2.8c-1.1-1.2-2.4-1.2-3-1.3C16.8 2 12 2 12 2s-4.8 0-7.3.1c-.6.1-1.9.1-3 1.3C.8 4.2.5 6.2.5 6.2S.2 8.5.2 10.8v2.1c0 2.3.3 4.6.3 4.6s.3 2 1.2 2.8c1.1 1.2 2.6 1.1 3.3 1.2C7 21.7 12 21.8 12 21.8s4.8 0 7.3-.2c.6-.1 1.9-.1 3-1.3.9-.8 1.2-2.8 1.2-2.8s.3-2.3.3-4.6v-2.1c0-2.3-.3-4.6-.3-4.6zM9.7 15.5V8.4l8.1 3.6-8.1 3.5z"/></svg>
+    YouTube iFrame URL Builder
+  </h1>
+
+  <!-- Input -->
+  <div class="card">
+    <div class="card-title">Video-Link oder ID</div>
+    <div class="input-row">
+      <input type="text" id="url-input" placeholder="https://youtube.com/watch?v=... oder Video-ID" />
+      <button class="btn-red" onclick="parseInput()">→ Laden</button>
+    </div>
+    <div class="error" id="error-msg">Kein gültiger YouTube-Link oder Video-ID erkannt.</div>
+    <div class="vid-badge" id="vid-badge">Video-ID erkannt: <code id="vid-id-span"></code></div>
+  </div>
+
+  <!-- Parameters -->
+  <div class="card">
+    <div class="card-title">Parameter auswählen</div>
+    <div class="params-list" id="params-list"></div>
+  </div>
+
+  <!-- Output -->
+  <div class="card">
+    <div class="card-title">Embed-URL</div>
+    <div class="url-box" id="url-box">
+      <span class="url-empty">Noch keine URL — bitte zuerst ein Video eingeben.</span>
+    </div>
+    <div class="output-actions">
+      <button class="btn-outline" id="copy-btn" onclick="copyUrl()">Kopieren</button>
+      <button class="btn-outline" id="preview-btn" onclick="togglePreview()">▶ Vorschau</button>
+    </div>
+    <div class="preview-wrap" id="preview-wrap">
+      <iframe id="preview-frame" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let videoId = '';
+  let previewOpen = false;
+
+  const PARAMS = [
+    { key: 'autoplay',       desc: 'Video automatisch abspielen',             type: 'select', opts: ['1','0'] },
+    { key: 'mute',           desc: 'Stumm starten (nötig für Autoplay)',      type: 'select', opts: ['1','0'] },
+    { key: 'controls',       desc: 'Player-Steuerung anzeigen',              type: 'select', opts: ['1','0'] },
+    { key: 'loop',           desc: 'Video in Schleife abspielen',            type: 'select', opts: ['1','0'] },
+    { key: 'rel',            desc: 'Verwandte Videos am Ende zeigen',        type: 'select', opts: ['0','1'] },
+    { key: 'modestbranding', desc: 'YouTube-Logo reduzieren',                type: 'select', opts: ['1','0'] },
+    { key: 'fs',             desc: 'Vollbild-Button anzeigen',               type: 'select', opts: ['1','0'] },
+    { key: 'playsinline',    desc: 'Auf iOS inline statt Vollbild',          type: 'select', opts: ['1','0'] },
+    { key: 'enablejsapi',    desc: 'JavaScript API aktivieren',              type: 'select', opts: ['1','0'] },
+    { key: 'cc_load_policy', desc: 'Untertitel automatisch einblenden',      type: 'select', opts: ['1','0'] },
+    { key: 'iv_load_policy', desc: 'Annotationen anzeigen (3 = aus)',        type: 'select', opts: ['3','1'] },
+    { key: 'color',          desc: 'Farbe der Fortschrittsleiste',           type: 'select', opts: ['red','white'] },
+    { key: 'start',          desc: 'Startzeit in Sekunden',                  type: 'number', default: '0' },
+    { key: 'end',            desc: 'Endzeit in Sekunden',                    type: 'number', default: '60' },
+    { key: 'hl',             desc: 'Sprache der Oberfläche (z.B. de, en)',   type: 'text',   default: 'de' },
+    { key: 'origin',         desc: 'Deine Domain für die JS API',            type: 'text',   default: 'https://example.com' },
+  ];
+
+  function buildList() {
+    const list = document.getElementById('params-list');
+    PARAMS.forEach((p, i) => {
+      const row = document.createElement('div');
+      row.className = 'param-row';
+      row.id = 'row-' + i;
+
+      let ctrl = '';
+      if (p.type === 'select') {
+        ctrl = `<select id="v-${i}" onchange="buildUrl()" onclick="event.stopPropagation()">${p.opts.map(o=>`<option value="${o}">${o}</option>`).join('')}</select>`;
+      } else if (p.type === 'number') {
+        ctrl = `<input type="number" id="v-${i}" value="${p.default}" min="0" oninput="buildUrl()" onclick="event.stopPropagation()">`;
+      } else {
+        ctrl = `<input type="text" class="small" id="v-${i}" value="${p.default}" oninput="buildUrl()" onclick="event.stopPropagation()">`;
+      }
+
+      row.innerHTML = `
+        <input type="checkbox" id="cb-${i}" onclick="event.stopPropagation()" onchange="toggleRow(${i})">
+        <span class="param-name">${p.key}</span>
+        <span class="param-desc">${p.desc}</span>
+        <span class="param-ctrl">${ctrl}</span>
+      `;
+
+      row.addEventListener('click', () => {
+        const cb = document.getElementById('cb-' + i);
+        cb.checked = !cb.checked;
+        toggleRow(i);
+      });
+
+      list.appendChild(row);
+    });
+  }
+
+  function toggleRow(i) {
+    const cb = document.getElementById('cb-' + i);
+    document.getElementById('row-' + i).classList.toggle('on', cb.checked);
+    buildUrl();
+  }
+
+  function parseInput() {
+    const raw = document.getElementById('url-input').value.trim();
+    const errEl = document.getElementById('error-msg');
+    const badge = document.getElementById('vid-badge');
+
+    const id = extractId(raw);
+    errEl.classList.remove('show');
+
+    if (!id) {
+      errEl.classList.add('show');
+      badge.classList.remove('show');
+      videoId = '';
+      buildUrl();
+      return;
+    }
+
+    videoId = id;
+    document.getElementById('vid-id-span').textContent = id;
+    badge.classList.add('show');
+    buildUrl();
+  }
+
+  function extractId(s) {
+    s = s.trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+    let m = s.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/);
+    if (m) return m[1];
+    m = s.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+    if (m) return m[1];
+    m = s.match(/\/embed\/([a-zA-Z0-9_-]{11})/);
+    if (m) return m[1];
+    m = s.match(/\/shorts\/([a-zA-Z0-9_-]{11})/);
+    if (m) return m[1];
+    return null;
+  }
+
+  function buildUrl() {
+    const box = document.getElementById('url-box');
+
+    if (!videoId) {
+      box.innerHTML = '<span class="url-empty">Noch keine URL — bitte zuerst ein Video eingeben.</span>';
+      window._url = '';
+      if (previewOpen) document.getElementById('preview-frame').src = '';
+      return;
+    }
+
+    const base = `https://www.youtube.com/embed/${videoId}`;
+    const parts = [];
+
+    PARAMS.forEach((p, i) => {
+      const cb = document.getElementById('cb-' + i);
+      if (!cb || !cb.checked) return;
+      const val = document.getElementById('v-' + i).value;
+      if (val === '') return;
+      parts.push({ k: p.key, v: val });
+    });
+
+    // loop=1 requires playlist param
+    const hasLoop = parts.find(p => p.k === 'loop' && p.v === '1');
+    const hasPlaylist = parts.find(p => p.k === 'playlist');
+    if (hasLoop && !hasPlaylist) {
+      parts.push({ k: 'playlist', v: videoId });
+    }
+
+    const url = parts.length
+      ? base + '?' + parts.map(p => `${p.k}=${encodeURIComponent(p.v)}`).join('&')
+      : base;
+
+    window._url = url;
+
+    if (parts.length) {
+      const pStr = parts.map(p =>
+        `<span class="url-key">${p.k}</span><span class="url-sep">=</span><span class="url-val">${encodeURIComponent(p.v)}</span>`
+      ).join('<span class="url-sep">&amp;</span>');
+      box.innerHTML = `<span class="url-base">${base}</span><span class="url-sep">?</span>${pStr}`;
+    } else {
+      box.innerHTML = `<span class="url-base">${base}</span>`;
+    }
+
+    if (previewOpen) document.getElementById('preview-frame').src = url;
+  }
+
+  function togglePreview() {
+    const wrap = document.getElementById('preview-wrap');
+    const btn = document.getElementById('preview-btn');
+    const frame = document.getElementById('preview-frame');
+    previewOpen = !previewOpen;
+    wrap.classList.toggle('show', previewOpen);
+    btn.textContent = previewOpen ? '✕ Vorschau schließen' : '▶ Vorschau';
+    frame.src = previewOpen ? (window._url || '') : '';
+  }
+
+  function copyUrl() {
+    const btn = document.getElementById('copy-btn');
+    if (!window._url) return;
+    navigator.clipboard.writeText(window._url).catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = window._url;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    });
+    btn.textContent = '✓ Kopiert!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Kopieren'; btn.classList.remove('copied'); }, 2000);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    buildList();
+    document.getElementById('url-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') parseInput();
+    });
+  });
+</script>
+</body>
+</html>
